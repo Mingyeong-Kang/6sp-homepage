@@ -4,26 +4,28 @@ Ewha SafeMeal is a static website that helps Ewha Womans University students che
 
 Developed by **Team 6sp** for the **Open Software Platform** course.
 
-> The MVP is in development. The menu page uses sample menus and test allergen results for the New Engineering Building cafeteria. Do not use this preview to make meal decisions.
+> The current MVP and demo cover the New Engineering Building cafeteria. Jinseonmi-gwan is displayed as “준비 중” (Coming soon) on the menu and search pages. The weekly menu page uses sample menus and test allergen results. The search page uses `js/lookup.js` to look up dietitian records for 58 dishes served from October 26 through November 6. Confirm ingredients with cafeteria staff or the dietitian before making meal decisions.
 
 ## Implementation status
 
 | Feature | Status | Details |
 | --- | --- | --- |
 | Shared responsive UI | Implemented | Desktop header and footer, mobile navigation, cards, badges, and dialogs |
-| Allergen preferences | Implemented | Select, clear, and save preferences in the current browser. Saved choices appear in the header and update the menu badges. |
-| Cafeteria and date selection | Partially implemented | Browse sample lunches, move between weeks, and see empty states for dates without data or for Jinseonmi-gwan. |
-| Personalized allergen badges | Partially implemented | The menu page compares saved preferences with test data. Integration with the JSON datasets is pending. |
+| Allergen preferences | Implemented | Select, clear, and save preferences in the current browser. Saved choices appear in the header and update personalized allergen badges. |
+| Cafeteria and date selection | Partially implemented | Browse sample lunches, move between weeks, and see empty states for dates without data. Jinseonmi-gwan displays “준비 중” within the current demo scope. |
+| Personalized allergen badges | Partially implemented | The search page uses actual dataset records and `checkMenu()` to compare dishes with saved preferences. Only the weekly menu page (`js/menu.js`) still uses mock data through `MOCK_WEEKLY` and `mockFind`. |
 | Allergen lookup and data generation | Implemented | Lookup module, dietitian spreadsheet import, and MFDS recipe data generation |
 | Automated recipe updates | Implemented | GitHub Actions is scheduled to run every Monday at 03:00 KST and opens or updates a pull request when recipe data changes. |
-| Menu search and details | In progress | The search page provides the shared layout. |
-| Data guide | In progress | The guide page provides the shared layout. |
+| Menu search and details | Implemented | Search by dish name, filter by cafeteria, and see an empty state when there are no results. The detail sheet shows the allergen result, ingredients, source, and date. `js/search.js` uses `js/lookup.js` and fetches three JSON files from `data/`. |
+| Data guide | Implemented | Includes an allergen warning, explanations of the four status labels, a data source table, lookup criteria for 19 allergen categories, and an open-source dependency list. |
 
 Preferences are stored without an account as an array of allergen IDs under `safemeal.allergenIds` in browser local storage.
 
 ## Allergen data
 
-The lookup module prioritizes the New Engineering Building cafeteria dietitian's allergen table, then looks for matching or similar recipes from the Ministry of Food and Drug Safety (MFDS). It can fall back to keyword hints from dish names. The module returns the source and confidence of the result. The menu page currently uses its own sample data.
+The search page uses `js/lookup.js` to search the New Engineering Building cafeteria dietitian's ingredient and allergen records for 58 dishes served from October 26 through November 6. The weekly menu page currently uses its own sample data.
+
+The lookup module checks the dietitian's records first, then searches for a matching Ministry of Food and Drug Safety (MFDS) recipe. If needed, it searches for components of a dish separately and then falls back to keyword hints from the dish name. The module returns the source and confidence of the result.
 
 | File | Purpose |
 | --- | --- |
@@ -82,8 +84,8 @@ See the [data guide](docs/data.md) for details on dataset generation and lookup 
 | Path | Purpose |
 | --- | --- |
 | `index.html` | Menu page and allergen preferences |
-| `search.html` | Menu search and details page scaffold |
-| `guide.html` | Data guide page scaffold |
+| `search.html` | Menu search and details page |
+| `guide.html` | Data guide page |
 | `components.html` | Shared component preview |
 | `css/` | Design tokens, shared styles, and page-specific styles |
 | `js/` | Shared UI, allergen lookup, and page scripts |
@@ -104,6 +106,8 @@ The frontend uses HTML, CSS, JavaScript, JSON, and browser local storage. Python
 | [Lucide](https://lucide.dev/) | SVG interface icons | ISC |
 | [Noto Sans KR](https://fonts.google.com/noto/specimen/Noto+Sans+KR) | Web font served through Google Fonts | SIL Open Font License 1.1 |
 | [openpyxl](https://openpyxl.readthedocs.io/) | Reading dietitian spreadsheets | MIT |
+| [actions/checkout](https://github.com/actions/checkout) | Checking out the repository in the recipe update workflow | MIT |
+| [actions/setup-python](https://github.com/actions/setup-python) | Setting up Python in the recipe update workflow | MIT |
 
 ## Team
 
@@ -122,9 +126,9 @@ Start from the latest `main` on your assigned branch. Open a pull request target
 
 ## Next steps
 
-- Replace the sample cafeteria menus with weekly menu data and connect `js/lookup.js` to the menu page.
-- Implement menu search, dish details, and the data guide.
-- Test the integrated site and deploy to GitHub Pages.
+- Connect the weekly menu page to actual cafeteria menus and `js/lookup.js`.
+- Test the integrated site and deploy it to GitHub Pages.
+- Expand dataset coverage to Jinseonmi-gwan after the demo.
 
 ## References
 
