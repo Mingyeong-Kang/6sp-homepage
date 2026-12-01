@@ -101,6 +101,47 @@ GitHub에서는 **Settings → Secrets and variables → Actions**에 `FOODSAFET
 
 **안전 원칙**: 헷갈리면 경고하는 쪽으로 판정해요. 알레르기를 놓치는 것보다 괜히 경고하는 게 나아요.
 
+## 학식 식단 자동 수집 (`scripts/fetch_menu.py`)
+
+학교 홈페이지 식당 페이지(`restaurant.do`)에서 한 주 식단을 받아 `data/weekly-menu.json`으로 저장해요. 추가 설치 없이 파이썬만 있으면 돼요.
+
+```
+[학교 홈페이지 식단] ──▶ fetch_menu.py ──▶ data/weekly-menu.json ──▶ menu.js (식단 화면)
+                         (평일 07:00 자동 실행)
+```
+
+| 명령 | 하는 일 |
+|---|---|
+| `python scripts/fetch_menu.py` | 이번 주 신공학관(공대식당) → `data/weekly-menu.json` |
+| `python scripts/fetch_menu.py --date 2026-11-16` | 그 날짜가 들어 있는 주 |
+| `python scripts/fetch_menu.py --cafeteria jinsunmi` | 다른 식당 → `data/weekly-menu-jinsunmi.json` |
+| `python scripts/fetch_menu.py --stdout` | 저장 없이 화면에 출력 |
+| `python -m unittest discover tests` | 저장된 학교 페이지 HTML로 파서 테스트 |
+
+### `weekly-menu.json` 모양
+```json
+{
+  "week": "2026-11-30 ~ 2026-12-06",
+  "cafeteria": "신공학관",
+  "cafeteriaId": "engineering",
+  "source": "https://www.ewha.ac.kr/ewha/life/restaurant.do?mode=view&articleNo=905&...",
+  "fetchedAt": "2026-12-01T16:56:20+09:00",
+  "days": [
+    {
+      "date": "2026-11-30", "weekday": "월", "meal": "중식",
+      "menus": ["샤브샤브국", "쌀밥", "...", "오므라이스&새우까스"],
+      "corners": [{ "name": "한식", "menus": ["샤브샤브국", "..."] }, { "name": "일품", "menus": ["오므라이스&새우까스"] }]
+    }
+  ]
+}
+```
+- `week`, `cafeteria`, `days[].date/meal/menus`는 `menu.js`의 `MOCK_WEEKLY`와 같은 모양이라 mock을 `fetch("data/weekly-menu.json")`으로 바꾸기만 하면 돼요.
+- 메뉴가 없는 날·끼니(주말, 휴무)는 `days`에 들어가지 않아요 → 화면에서 "자료 없음".
+- `corners`는 학교 페이지에 `[한식]`/`[일품]` 같은 코너 표시가 있을 때만 있어요. 일품의 `1.` `2.` 번호는 떼요.
+- 메뉴 이름은 학교 표기 그대로예요 (`감자고로케*케찹`, `오므라이스&새우까스`). 알레르기 찾기는 `lookup.js`가 해요.
+- 메뉴가 0개면 파일을 덮어쓰지 않고 실패해요 (사이트 구조 변경 감지). 정말 식단이 없는 주라면 `--allow-empty`.
+- 식당 id는 `js/constants.js`의 `SM.CAFETERIAS`와 같아요. 학교 글 번호(`articleNo`)는 스크립트 맨 위 `CAFETERIAS`에 있어요.
+
 ## 주의
 - 인증키는 코드, 단톡방, 발표 자료에 넣지 않기
 - 영양사 성분표 원본(`data/source/`)은 공개 허락을 받아 함께 올려요.
