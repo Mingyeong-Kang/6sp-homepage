@@ -1,0 +1,56 @@
+# 평일 아침마다 학교 홈페이지에서 신공학관(공대식당) 이번 주 식단을 받아 data/weekly-menu.json을 새로 만듭니다.
+# main에는 PR로만 반영할 수 있어서(저장소 규칙), 바뀐 내용이 있으면 bot/update-menu 브랜치로 PR을 엽니다.
+#   - 식단이 지난번과 같으면 파일을 다시 쓰지 않아서 PR도 열리지 않습니다.
+#   - 메뉴가 0개면(사이트 구조 변경, 아직 식단 미게시) scripts/fetch_menu.py가 실패해서 아무것도 올라가지 않습니다.
+#   - 이미 열린 갱신 PR이 있으면 새로 만들지 않고 그 PR의 브랜치만 갱신합니다.
+# 필요한 설정: Settings → Actions → General → Workflow permissions →
+#   "Allow GitHub Actions to create and approve pull requests" 체크 (update-recipes.yml과 같음)
+name: Update weekly menu
+
+on:
+  schedule:
+    # 월~금 오전 7시(한국 시간) = 전날 22:00 UTC (일~목)
+    - cron: "0 22 * * 0-4"
+  workflow_dispatch: # Actions 탭에서 "Run workflow" 버튼으로 수동 실행도 가능
+
+permissions:
+  contents: write # bot/update-menu 브랜치에 push하기 위해 필요
+  pull-requests: write # 갱신 PR을 열기 위해 필요
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - name: 저장소 가져오기
+        uses: actions/checkout@v4
+
+      - name: 파이썬 준비
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: 파서 테스트
+        run: python -m unittest discover tests
+
+      - name: 식단 수집
+        run: python scripts/fetch_menu.py
+
+      - name: 바뀐 내용이 있으면 PR 열기
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/weekly-menu.json
+          if git diff --cached --quiet; then
+            echo "변경 사항 없음"
+            exit 0
+          fi
+          BRANCH=bot/update-menu
+          git switch -c "$BRANCH"
+          git commit -m "chore: 학식 주간 식단 자동 갱신"
+          git push --force origin "$BRANCH"
+          gh pr view "$BRANCH" --json state -q .state 2>/dev/null | grep -q OPEN \
+            || gh pr create --base main --head "$BRANCH" \
+                 --title "chore: 학식 주간 식단 자동 갱신" \
+                 --body "학교 홈페이지 식단 페이지에서 받아 만든 자동 갱신입니다. 메뉴가 맞는지 확인 후 merge 해 주세요."
