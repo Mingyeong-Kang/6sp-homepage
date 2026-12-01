@@ -13,10 +13,10 @@ Developed by **Team 6sp** for the **Open Software Platform** course.
 | Shared responsive UI | Implemented | Desktop header and footer, mobile navigation, cards, badges, and dialogs |
 | Allergen preferences | Implemented | Select, clear, and save preferences in the current browser. Saved choices appear in the header and update personalized allergen badges. |
 | Cafeteria and date selection | Partially implemented | Browse sample lunches, move between weeks, and see empty states for dates without data. Jinseonmi-gwan displays “준비 중” within the current demo scope. |
-| Personalized allergen badges | Partially implemented | The search page uses actual dataset records and `checkMenu()` to compare dishes with saved preferences. Only the weekly menu page (`js/menu.js`) still uses mock data through `MOCK_WEEKLY` and `mockFind`. |
+| Personalized allergen badges | Partially implemented | The search page uses actual dataset records and `checkMenu()` to compare dishes with saved preferences. Only the weekly menu page (`js/pages/menu.js`) still uses mock data through `MOCK_WEEKLY` and `mockFind`. |
 | Allergen lookup and data generation | Implemented | Lookup module, dietitian spreadsheet import, and MFDS recipe data generation |
 | Automated recipe updates | Implemented | GitHub Actions is scheduled to run every Monday at 03:00 KST and opens or updates a pull request when recipe data changes. |
-| Menu search and details | Implemented | Search by dish name, filter by cafeteria, and see an empty state when there are no results. The detail sheet shows the allergen result, ingredients, source, and date. `js/search.js` uses `js/lookup.js` and fetches three JSON files from `data/`. |
+| Menu search and details | Implemented | Search by dish name, filter by cafeteria, and see an empty state when there are no results. The detail sheet shows the allergen result, ingredients, source, and date. `js/pages/search.js` uses `js/lookup.js` and fetches three JSON files from `data/`. |
 | Data guide | Implemented | Includes an allergen warning, explanations of the four status labels, a data source table, lookup criteria for 19 allergen categories, and an open-source dependency list. |
 
 Preferences are stored without an account as an array of allergen IDs under `safemeal.allergenIds` in browser local storage.
@@ -98,7 +98,7 @@ See the [shared component guide](docs/components.md) for UI conventions.
 
 ## Technology and dependencies
 
-The frontend uses HTML, CSS, JavaScript, JSON, and browser local storage. Python generates the datasets, and GitHub Actions handles scheduled recipe updates. GitHub Pages deployment is planned.
+The frontend uses HTML, CSS, JavaScript, JSON, and browser local storage. Python generates the datasets, and GitHub Actions handles scheduled recipe updates. The site is deployed on [GitHub Pages](https://mingyeong-kang.github.io/6sp-homepage/).
 
 | Dependency | Purpose | License |
 | --- | --- | --- |
@@ -127,7 +127,7 @@ Start from the latest `main` on your assigned branch. Open a pull request target
 ## Next steps
 
 - Connect the weekly menu page to actual cafeteria menus and `js/lookup.js`.
-- Test the integrated site and deploy it to GitHub Pages.
+- Test the integrated site and run final functional checks on the deployed site.
 - Expand dataset coverage to Jinseonmi-gwan after the demo.
 
 ## References
