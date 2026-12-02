@@ -306,6 +306,36 @@
 
   let index = null;
 
+  // 이번 주 메뉴(weekly-menu.json)를 영양사 성분표 메뉴와 합침. 이번 주 메뉴를 앞에 보여 줌
+  // 같은 이름(표기 차이 무시)은 하나로 합치고 날짜만 더함
+  function mergeWeekly(baseMenus, weekly) {
+    if (!weekly || !Array.isArray(weekly.days)) return baseMenus;
+    const thisWeek = new Map();
+    weekly.days.forEach((day) => {
+      const [, month, date] = day.date.split('-').map(Number); // "2026-11-30" → "11/30"
+      const md = `${month}/${date}`;
+      const corners = day.corners && day.corners.length ? day.corners : [{ name: '', menus: day.menus }];
+      corners.forEach((corner) => {
+        corner.menus.forEach((name) => {
+          const key = normalizeMenuName(name);
+          const category = [day.meal, corner.name].filter(Boolean).join(' ');
+          if (!thisWeek.has(key)) thisWeek.set(key, { name: name, category: category, dates: [] });
+          const found = thisWeek.get(key);
+          if (!found.dates.includes(md)) found.dates.push(md);
+        });
+      });
+    });
+
+    const baseByKey = new Map(baseMenus.map((m) => [normalizeMenuName(m.name), m]));
+    const weekMenus = Array.from(thisWeek, ([key, menu]) => {
+      const old = baseByKey.get(key);
+      if (!old) return menu;
+      const oldDates = (old.dates || []).filter((d) => !menu.dates.includes(d));
+      return { ...old, category: menu.category, dates: [...menu.dates, ...oldDates] };
+    });
+    return [...weekMenus, ...baseMenus.filter((m) => !thisWeek.has(normalizeMenuName(m.name)))];
+  }
+
   // 404 같은 서버 오류도 실패로 처리 (r.ok 확인 없이 json()을 부르면 오류 원인이 가려짐)
   const getJson = (url) => fetch(url).then((r) => {
     if (!r.ok) throw new Error(`${url} (${r.status})`);
@@ -316,11 +346,12 @@
     getJson('data/dietitian-allergens.json'),
     getJson('data/recipe-allergens.min.json'),
     getJson('data/allergen_rules.json'),
-  ]).then(([dietitian, recipes, rules]) => {
+    getJson('data/weekly-menu.json').catch(() => null), // 이번 주 메뉴가 없어도 검색은 동작
+  ]).then(([dietitian, recipes, rules, weekly]) => {
     index = createAllergenIndex(dietitian, recipes, rules);
-    // 검색 대상: 영양사 성분표의 학식 메뉴 전체 (weekly-menu.json이 올라오면 이번 주 메뉴로 교체 검토)
     dataDate = String(dietitian.generated_at || '').slice(0, 10);
-    currentMenus = dietitian.menus.map((m) => buildMenu(index, m));
+    // 검색 대상: 이번 주 학식 메뉴 + 영양사 성분표 메뉴
+    currentMenus = mergeWeekly(dietitian.menus, weekly).map((m) => buildMenu(index, m));
     refresh();
   }).catch(() => {
     resultsSlot.innerHTML = UI.callout({
