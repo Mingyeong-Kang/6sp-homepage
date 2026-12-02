@@ -133,20 +133,12 @@
       : renderEmpty();
   }
 
-  // 메뉴 이름 안에서 검색어와 가장 비슷한 부분까지의 글자 차이 수 (글자 바뀜·빠짐·끼어듦을 1로 셈)
-  // 예: "제욱볶음"은 "제육볶음" 안에서 1 차이
-  function editDistanceInside(q, text) {
-    let col = Array.from({ length: q.length + 1 }, (_, i) => i);
-    let best = col[q.length];
-    for (const ch of text) {
-      const next = [0];
-      for (let i = 1; i <= q.length; i++) {
-        next[i] = Math.min(col[i] + 1, next[i - 1] + 1, col[i - 1] + (q[i - 1] === ch ? 0 : 1));
-      }
-      col = next;
-      best = Math.min(best, col[q.length]);
-    }
-    return best;
+  // 오타 검색 (Fuse.js). threshold 0.34 ≈ 검색어 3글자당 1글자까지 틀려도 찾음
+  // CDN을 못 불러온 경우에는 빈 결과 → 위의 포함 검색만으로 동작
+  function fuzzySearch(q) {
+    if (typeof Fuse !== 'function') return [];
+    const fuse = new Fuse(currentMenus, { keys: ['key'], threshold: 0.34, ignoreLocation: true });
+    return fuse.search(q).map((r) => r.item);
   }
 
   // 메뉴 이름 검색 (입력할 때마다 바로 반영)
@@ -157,12 +149,7 @@
     const rank = (m) => (m.key === q ? 0 : m.key.startsWith(q) ? 1 : 2);
     const hits = currentMenus.filter((m) => m.key.includes(q)).sort((a, b) => rank(a) - rank(b));
     if (hits.length || q.length < 3) return hits;
-    const maxEdit = q.length >= 6 ? 2 : 1;
-    return currentMenus
-      .map((m) => ({ m, dist: editDistanceInside(q, m.key) }))
-      .filter((x) => x.dist <= maxEdit)
-      .sort((a, b) => a.dist - b.dist)
-      .map((x) => x.m);
+    return fuzzySearch(q);
   }
 
   // 받침 유무에 따라 "와/과" 선택
