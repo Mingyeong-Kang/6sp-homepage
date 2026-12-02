@@ -133,12 +133,20 @@
       : renderEmpty();
   }
 
-  // 오타 검색 (Fuse.js). threshold 0.34 ≈ 검색어 3글자당 1글자까지 틀려도 찾음
-  // CDN을 못 불러온 경우에는 빈 결과 → 위의 포함 검색만으로 동작
+  // 오타 검색 (Fuse.js). CDN을 못 불러온 경우에는 빈 결과 → 위의 포함 검색만으로 동작
+  // ① 글자 단위 (threshold 0.34 ≈ 3글자당 1글자까지 틀려도 찾음)
+  // ② ①에서 못 찾으면 한글 자모 단위 (NFD 분해: "돈까즈"는 "돈까스"와 자모 하나 차이)
+  //    처음부터 자모로 비교하면 상관없는 메뉴가 섞여서 보조로만 사용
   function fuzzySearch(q) {
     if (typeof Fuse !== 'function') return [];
-    const fuse = new Fuse(currentMenus, { keys: ['key'], threshold: 0.34, ignoreLocation: true });
-    return fuse.search(q).map((r) => r.item);
+    const search = (key, query, threshold) =>
+      new Fuse(currentMenus, { keys: [key], threshold: threshold, ignoreLocation: true })
+        .search(query)
+        .map((r) => r.item);
+    const bySyllable = search('key', q, 0.34);
+    if (bySyllable.length) return bySyllable;
+    const jamoKey = { name: 'jamo', getFn: (m) => m.key.normalize('NFD') };
+    return search(jamoKey, q.normalize('NFD'), 0.3);
   }
 
   // 메뉴 이름 검색 (입력할 때마다 바로 반영)
