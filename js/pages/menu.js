@@ -111,6 +111,14 @@
     return days;
   }
 
+  // [날짜 5] 보고 있는 주가 이번 주보다 이전인가?
+  // 월요일에 새 주 식단이 아직 반영되지 않았으면, 기본 날짜가 "가장 가까운 자료 날짜"인 지난주로 잡힘
+  // 날짜 글자("2026-12-02")는 같은 모양이라 크기 비교(<)로 앞뒤를 알 수 있음
+  function isPastWeek(date) {
+    const thisMonday = getMonday(dayjs().startOf('day')).format('YYYY-MM-DD');
+    return getMonday(date).format('YYYY-MM-DD') < thisMonday;
+  }
+
   // ================= 메뉴 한 줄 만들기 =================
 
   // [바꾸기 표] 비교 기계의 판정(level) → 화면 스티커 이름(status)
@@ -194,8 +202,10 @@
     datesSlot.innerHTML = UI.dateStrip({
       days: buildWeekDays(state.date),
       selected: state.date,
-      canPrev: true, // 이전 주 화살표 켜기
-      canNext: true, // 다음 주 화살표 켜기
+      // 학교 식단도 이번 주만 공개해서 다른 주로 이동하지 않음
+      // 화살표는 menu.css에서 숨김 (UI.dateStrip에 숨김 옵션이 없어서). 혹시 보여도 눌리지 않게 끔
+      canPrev: false,
+      canNext: false,
     });
   }
 
@@ -237,39 +247,73 @@
       </button>
     `;
   }
+  // [코너 1] 하루 메뉴를 코너(한식·일품)별로 나누기
+  // 학교 페이지에 [한식]/[일품] 표시가 있을 때만 corners가 옴 → 없으면 전체 메뉴를 코너 하나로
+  function getCorners(day) {
+    if (Array.isArray(day.corners) && day.corners.length > 0) {
+      return day.corners;
+    }
+    return [{ name: '', menus: day.menus }];
+  }
+
+  // [코너 2] 카드 제목: "중식 · 한식" (Figma 03). 코너 이름이 없으면 "중식"
+  function cornerTitle(day, corner) {
+    return corner.name ? day.meal + ' · ' + corner.name : day.meal;
+  }
+
+  // [코너 3] 일품 카드 위 안내 (Figma 03: 일품 카드 제목 아래 안내 문구)
+  // UI.mealCard에는 카드 안 문구 옵션이 없어서 카드 바로 위(밖)에 표시
+  function cornerNote(corner) {
+    if (corner.name !== '일품') return '';
+    return `<p class="menu-corner__note">${UI.icon('info', 14)}<span>일품은 메뉴가 자주 바뀌어 성분 자료가 없는 경우가 많아요. 드시기 전에 식당에 꼭 확인하세요.</span></p>`;
+  }
+
   function renderMenus() {
     const day = weekly.days.find(function (day) {
       return day.date === state.date;
     });
+    const corners = getCorners(day);
 
+    // 메뉴 번호는 "코너번호-줄번호" (예: 1-0) → 코너가 달라도 data-menu-id가 겹치지 않게
     if (getMyAllergies().length === 0) {
-      return `
-        <div class="menu-meals">
-          <section class="meal-card" aria-label="${UI.esc(day.meal)}">
-            <div class="meal-card__head">
-              <h2 class="meal-card__title">${UI.esc(day.meal)}</h2>
-            </div>
+      const cards = corners.map(function (corner, ci) {
+        const title = cornerTitle(day, corner);
+        return `
+          <div class="menu-corner">
+            ${cornerNote(corner)}
+            <section class="meal-card" aria-label="${UI.esc(title)}">
+              <div class="meal-card__head">
+                <h2 class="meal-card__title">${UI.esc(title)}</h2>
+              </div>
 
-            <p class="settings-menu-guide">
-              설정 전에는 성분 번호를 보여드려요.
-              내 알레르기를 설정하면 메뉴별 일치 여부를 확인할 수 있어요.
-            </p>
+              ${ci === 0 ? `
+              <p class="settings-menu-guide">
+                설정 전에는 성분 번호를 보여드려요.
+                내 알레르기를 설정하면 메뉴별 일치 여부를 확인할 수 있어요.
+              </p>` : ''}
 
-            <div class="meal-card__list">
-              ${day.menus.map(renderUnconfiguredMenu).join('')}
-            </div>
-          </section>
-        </div>
-      `;
+              <div class="meal-card__list">
+                ${corner.menus.map((name, i) => renderUnconfiguredMenu(name, ci + '-' + i)).join('')}
+              </div>
+            </section>
+          </div>`;
+      }).join('');
+
+      return `<div class="menu-meals">${cards}</div>`;
     }
 
-    const items = day.menus.map(toMenuItem);
+    const cards = corners.map(function (corner, ci) {
+      const items = corner.menus.map((name, i) => toMenuItem(name, ci + '-' + i));
+      return `
+        <div class="menu-corner">
+          ${cornerNote(corner)}
+          ${UI.mealCard({ title: cornerTitle(day, corner), items: items })}
+        </div>`;
+    }).join('');
 
     return `
       <div class="menu-legend">${UI.statusLegend()}</div>
-      <div class="menu-meals">
-        ${UI.mealCard({ title: day.meal, items: items })}
-      </div>
+      <div class="menu-meals">${cards}</div>
     `;
   }
   // [빈 상태 틀] 점선 박스 (Figma 04). 공통 컴포넌트에 없어서 직접 만듦
@@ -341,6 +385,19 @@
     });
   }
 
+  // [그리기 5-3] 지난주 식단 안내 (예: 월요일 아침, 새 주 식단이 아직 반영되기 전)
+  function renderPastWeekNotice() {
+    const week = getMonday(state.date).format('M월 D일');
+    return `
+      <div class="menu-past-week">
+        ${UI.callout({
+          variant: 'info',
+          title: '지난주 식단이에요',
+          text: '이번 주 식단이 아직 반영되지 않아 가장 최근 식단(' + week + ' 주)을 보여드려요. 새 식단이 반영되면 이번 주로 바뀌어요.',
+        })}
+      </div>`;
+  }
+
   // [그리기 5-2] 자료를 받는 동안 보여 줄 스켈레톤 (범례 + 끼니 카드 뼈대, 모양은 menu.css)
   // 회색 상자는 화면 읽기 프로그램에 의미가 없어서 숨기고(aria-hidden), 대신 sr-only 글자로 알려 줌
   function renderLoading() {
@@ -387,11 +444,12 @@
 
     if (state.cafeteria !== 'engineering') {
       bodySlot.innerHTML = renderPreparing();
-    } else if (hasMenuOn(state.date)) {
-      bodySlot.innerHTML = renderMenus();
-    } else {
-      bodySlot.innerHTML = renderNoData();
+      return;
     }
+
+    // 지난주 식단을 보고 있으면 맨 위에 안내 (새 주 식단이 아직 반영되지 않은 경우)
+    const pastWeek = isPastWeek(state.date) ? renderPastWeekNotice() : '';
+    bodySlot.innerHTML = pastWeek + (hasMenuOn(state.date) ? renderMenus() : renderNoData());
   }
 
   // [신호 받기 1] 식당 버튼을 누르면 → 메모장 고치기 → 본문 다시 그리기
@@ -404,14 +462,6 @@
   // [신호 받기 2] 날짜 칸을 누르면 → 메모장 고치기 → 날짜·본문 다시 그리기
   datesSlot.addEventListener('sm:date', (e) => {
     state.date = e.detail.date;
-    renderDates();
-    renderBody();
-  });
-
-  // [신호 받기 2-1] 이전·다음 주 화살표 → 같은 요일로 한 주 이동
-  // e.detail.dir: 이전 주면 -1, 다음 주면 1
-  datesSlot.addEventListener('sm:week', (e) => {
-    state.date = dayjs(state.date).add(e.detail.dir, 'week').format('YYYY-MM-DD');
     renderDates();
     renderBody();
   });
