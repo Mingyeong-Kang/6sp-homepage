@@ -135,10 +135,11 @@
    *   selected: '2026-11-04',
    *   days: [{ date: '2026-11-02', dow: '월', day: 2, hasData: true }, ...],
    *   canPrev: true, canNext: true,
+   *   showNav: true,   // false면 이전·다음 주 화살표를 아예 그리지 않음 (한 주만 보여 줄 때)
    * })
    * 날짜 클릭 → 'sm:date' { date }, 화살표 → 'sm:week' { dir }
    */
-  function dateStrip({ days, selected, canPrev = true, canNext = true }) {
+  function dateStrip({ days, selected, canPrev = true, canNext = true, showNav = true }) {
     const dayBtns = days
       .map((d) => {
         const on = d.date === selected;
@@ -152,10 +153,17 @@
         </button>`;
       })
       .join('');
+    // showNav: false면 버튼 자체를 빼서 Tab 순서·화면 읽기 프로그램에도 남지 않게 함
+    const prevBtn = showNav
+      ? `<button type="button" class="date-strip__nav" data-week="-1" aria-label="이전 주"${canPrev ? '' : ' disabled'}>${icon('chevron-left', 18)}</button>`
+      : '';
+    const nextBtn = showNav
+      ? `<button type="button" class="date-strip__nav" data-week="1" aria-label="다음 주"${canNext ? '' : ' disabled'}>${icon('chevron-right', 18)}</button>`
+      : '';
     return `<div class="date-strip">
-      <button type="button" class="date-strip__nav" data-week="-1" aria-label="이전 주"${canPrev ? '' : ' disabled'}>${icon('chevron-left', 18)}</button>
+      ${prevBtn}
       ${dayBtns}
-      <button type="button" class="date-strip__nav" data-week="1" aria-label="다음 주"${canNext ? '' : ' disabled'}>${icon('chevron-right', 18)}</button>
+      ${nextBtn}
     </div>`;
   }
 
