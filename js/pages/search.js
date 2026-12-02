@@ -37,7 +37,12 @@
     }
   }
 
-  // 결과 한 줄 설명: 식당 · 제공된 날, 확정/가능 성분 번호
+  // "확정"은 영양사 자료일 때만 (lookup.js의 confidence가 high). 레시피·이름으로 짐작한 것은 "추정"
+  function certainty(result) {
+    return result.confidence === 'high' ? '확정' : '추정';
+  }
+
+  // 결과 한 줄 설명: 식당 · 제공된 날, 확정(추정)/가능 성분 번호
   function buildDesc(entry, result) {
     const dates = entry.dates || [];
     const where = dates.length
@@ -45,7 +50,7 @@
       : `신공학관 ${entry.category} · 날짜 정보 없음`;
     const nums = (list) => list.map((a) => SM.circled(a.no)).join('');
     const parts = [];
-    if (result.allergens.length) parts.push(`확정 ${nums(result.allergens)}`);
+    if (result.allergens.length) parts.push(`${certainty(result)} ${nums(result.allergens)}`);
     if (result.possibleFromName.length) parts.push(`가능 ${nums(result.possibleFromName)}`);
     if (!parts.length) parts.push('표시된 성분 없음');
     return [where, ...parts].join(' · ');
@@ -177,8 +182,8 @@
   });
 
   // 내 알레르기 하나에 대한 판정 이유 문구 (checkMenu의 level/reason 기준)
-  function judgeDesc(check) {
-    if (check.level === 'danger') return '확정 성분 목록에 있음';
+  function judgeDesc(check, result) {
+    if (check.level === 'danger') return `${certainty(result)} 성분 목록에 있음`;
     if (check.level === 'caution') return '포함 가능 목록에 있음';
     if (check.level === 'unknown') {
       if (check.reason === 'low_confidence') return '비슷한 레시피로 추정한 결과라 확정할 수 없음';
@@ -194,7 +199,7 @@
     const body = mine.length
       ? mine.map((a) => {
           const check = checkMenu(result, [a.id]);
-          return UI.judgeRow({ allergenId: a.id, desc: judgeDesc(check), status: LEVEL_TO_STATUS[check.level] });
+          return UI.judgeRow({ allergenId: a.id, desc: judgeDesc(check, result), status: LEVEL_TO_STATUS[check.level] });
         }).join('')
       : '<p class="search-detail__empty">내 알레르기를 설정하면 이 메뉴와 비교해 드려요.</p>';
     return `<section><h3 class="search-detail__heading">내 알레르기 판정</h3>${body}</section>`;
@@ -208,8 +213,8 @@
     if (check.level === 'danger') {
       return UI.callout({
         variant: 'danger',
-        title: `${names} 성분이 들어 있어요`,
-        text: `확정 성분에 내 알레르기가 있어요. (출처: ${result.sourceLabel})`,
+        title: certainty(result) === '확정' ? `${names} 성분이 들어 있어요` : `${names} 성분이 들어 있는 것으로 추정돼요`,
+        text: `${certainty(result)} 성분에 내 알레르기가 있어요. (출처: ${result.sourceLabel})`,
       });
     }
     if (check.level === 'caution') {
@@ -235,7 +240,7 @@
     const rows = [];
     if (result.allergens.length) {
       const tags = result.allergens.map((a) => UI.allergenTag(a.no, 'confirmed', { mine: mine.includes(a.no) })).join('');
-      rows.push(UI.tagRow('확정', tags));
+      rows.push(UI.tagRow(certainty(result), tags));
     }
     if (result.possibleFromName.length) {
       const tags = result.possibleFromName
