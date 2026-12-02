@@ -23,20 +23,14 @@
     date: null,    // 기본 날짜는 메뉴 자료를 읽은 뒤 아래에서 지정
   };
 
-  // 이번 주 메뉴 mock (채은님 weekly-menu.json 형식과 같게)
-  // TODO: 채은님 파일이 올라오면 fetch로 바꾸기
-  const MOCK_WEEKLY = {
-    week: '2026-11-16 ~ 2026-11-20',
-    cafeteria: '신공학관',
-    days: [
-      { date: '2026-11-16', meal: '중식', menus: ['묵은지순살찜닭', '쌀밥', '미역국', '감자고로케*케찹', '오이양파무침', '배추김치'] },
-      { date: '2026-11-17', meal: '중식', menus: ['토마토스파게티&모닝빵', '잡곡밥', '김치 찌개(소)', '돈까스', '배추김치'] },
-      { date: '2026-11-18', meal: '중식', menus: ['제육볶음', '쌀밥', '청국장찌개', '카레춘권·칠리소스', '오이양파무침'] },
-      { date: '2026-11-19', meal: '중식', menus: ['뼈없는 갈비탕', '파채너비아니', '들기름막국수', '배추김치'] },
-      // 11-20(금)은 04 '자료 없음' 화면 테스트용으로 일부러 넣지 않음
-      // (자동 수집 데이터도 메뉴가 있는 날만 들어올 가능성이 높음)
-    ],
-  };
+  // 이번 주 메뉴 (data/weekly-menu.json, 민경님 수집 스크립트가 평일 아침 자동 갱신)
+  // 처음엔 비어 있고, 맨 아래 [처음 한 번]에서 파일을 읽어 채움
+  let weekly = { days: [] };
+
+  // 알레르기 찾기 기계 (js/lookup.js의 createAllergenIndex로 만듦)
+  // 메뉴 이름 → ① 영양사 성분표 → ② 식약처 레시피 → ③ 정보 없음 순서로 찾아 줌
+  // 이것도 맨 아래 [처음 한 번]에서 자료 파일 3개를 읽은 뒤에 채움
+  let allergenIndex = null;
 
   // 설정 패널에서 저장한 알레르기 번호를 이름으로 변환
   function getMyAllergies() {
@@ -57,105 +51,6 @@
     } catch (error) {
       return [];
     }
-  }
-
-  // 번호(1~19) → { no, name } 모양으로 바꿔 주는 도우미
-  function toAllergen(no) {
-    const found = SM.ALLERGENS.find((a) => a.id === no);
-    return { no: no, name: found.name };
-  }
-
-  // 메뉴 이름 → find() 결과 mock (채은님 lookup.js가 오면 삭제)
-  // ⚠️ 알레르기 내용은 테스트용 가짜예요. 실제 성분 아님!
-  const MOCK_LOOKUP = {
-    '제육볶음': {
-      allergens: [5, 6, 10].map(toAllergen),
-      possibleFromName: [],
-      source: 'dietitian',
-      sourceLabel: '영양사 제공 (학식 기준)',
-      status: 'ok',
-      note: '양념·고추장 등 실제 제품 확인',
-    },
-    '묵은지순살찜닭': {
-      allergens: [],
-      possibleFromName: [5, 6, 15].map(toAllergen),
-      source: 'recipe',
-      sourceLabel: '표준 레시피 기준 추정',
-      status: 'ok',
-      note: '',
-    },
-    '돈까스': {
-      allergens: [1, 2, 5, 6, 10].map(toAllergen),
-      possibleFromName: [],
-      source: 'dietitian',
-      sourceLabel: '영양사 제공 (학식 기준)',
-      status: 'ok',
-      note: '튀김옷·소스 실제 제품 확인',
-    },
-    '감자고로케*케찹': {
-      allergens: [],
-      possibleFromName: [2, 5, 6, 12].map(toAllergen),
-      source: 'recipe',
-      sourceLabel: '표준 레시피 기준 추정',
-      status: 'ok',
-      note: '',
-    },
-    '배추김치': {
-      allergens: [],
-      possibleFromName: [9].map(toAllergen),
-      source: 'recipe',
-      sourceLabel: '표준 레시피 기준 추정',
-      status: 'ok',
-      note: '',
-    },
-    '쌀밥': {
-      allergens: [],
-      possibleFromName: [],
-      source: 'recipe',
-      sourceLabel: '표준 레시피 기준 추정',
-      status: 'none_estimated',
-      note: '',
-    },
-    // 표에 없는 메뉴(토마토스파게티&모닝빵, 미역국 등)는 일부러 안 넣음
-    // → 아래 mockFind에서 '정보 없음'으로 처리 (안전 규칙 1번 테스트)
-  };
-
-  // [찾기 기계] 메뉴 이름을 넣으면 재료표를 찾아 줌 (채은님 index.find 흉내)
-  // 표에 없으면 '정보 없음' 카드를 돌려줌 → 절대 '안전'으로 보이면 안 됨
-  function mockFind(menuName) {
-    const found = MOCK_LOOKUP[menuName];
-    if (found) {
-      return found;
-    }
-    return {
-      allergens: [],
-      possibleFromName: [],
-      source: 'none',
-      sourceLabel: '정보 없음',
-      status: 'needs_check',
-      note: '',
-    };
-  }
-
-  // [비교 기계] 재료표와 내 알레르기를 비교해서 판정 (채은님 checkMenu 흉내)
-  // 위에서부터 순서대로 검사하고, 걸리면 바로 결과를 돌려줌
-  function mockCheckMenu(result, myAllergies) {
-    // 1) 확실히 들어 있는 것 중에 내 알레르기가 있나? → 위험
-    const sure = result.allergens.filter((a) => myAllergies.includes(a.name));
-    if (sure.length > 0) {
-      return { level: 'danger', hits: sure };
-    }
-    // 2) 들어 있을 수도 있는 것 중에 내 알레르기가 있나? → 주의
-    const maybe = result.possibleFromName.filter((a) => myAllergies.includes(a.name));
-    if (maybe.length > 0) {
-      return { level: 'caution', hits: maybe };
-    }
-    // 3) 정보가 없거나 추정이 안 되면 → 모름 (안전 아님!)
-    if (result.source === 'none' || result.status !== 'ok') {
-      return { level: 'unknown', hits: [] };
-    }
-    // 4) 알려진 범위에서는 없음 (그래도 안전 보장은 아님)
-    return { level: 'ok', hits: [] };
   }
 
   // ================= 날짜 계산 (Day.js) =================
@@ -184,12 +79,12 @@
 
   // [날짜 2] 그 날짜에 메뉴가 있나? (메뉴판에서 같은 날짜를 찾아봄)
   function hasMenuOn(date) {
-    return MOCK_WEEKLY.days.some((d) => d.date === date && d.menus.length > 0);
+    return weekly.days.some((d) => d.date === date && d.menus.length > 0);
   }
 
   // [날짜 2-1] 메뉴가 있는 날짜들만 모아서 순서대로 (예: ['2026-11-16', …, '2026-11-19'])
   function getDataDates() {
-    return MOCK_WEEKLY.days
+    return weekly.days
       .filter((d) => d.menus.length > 0)
       .map((d) => d.date)
       .sort();
@@ -232,11 +127,16 @@
   }
 
   // [메뉴 2] 메뉴 이름 아래 작은 설명줄 만들기
-  // 예: "확정 ⑤⑥⑩ · 영양사 제공 (학식 기준)", "가능 ⑤⑥⑮ · 표준 레시피 기준 추정"
+  // 예: "확정 ⑤⑥⑩ · 영양사 제공 (학식 기준)", "추정 ⑤⑥ · 가능 ⑮ · 표준 레시피 기준 추정"
   function buildDesc(result) {
+    // "확정"은 영양사 자료일 때만 (나눠서 찾은 메뉴는 모든 조각이 영양사 자료일 때만 high)
+    const fromDietitian =
+      result.source === 'dietitian' ||
+      (result.source === 'combined' && result.confidence === 'high');
+
     const parts = [];
     if (result.allergens.length > 0) {
-      parts.push('확정 ' + circledList(result.allergens));
+      parts.push((fromDietitian ? '확정 ' : '추정 ') + circledList(result.allergens));
     }
     if (result.possibleFromName.length > 0) {
       parts.push('가능 ' + circledList(result.possibleFromName));
@@ -244,7 +144,14 @@
     if (result.status === 'none_estimated') {
       parts.push('주요 19종 추정 불가');
     }
-    parts.push(result.sourceLabel); // 출처는 항상 넣기 (안전 규칙 2번)
+    // 출처는 항상 넣기 (안전 규칙 2번)
+    // 레시피 출처 뒤 괄호 속 레시피 이름은 길어서 뺌: "표준 레시피 5개 기준 추정 (떡볶이, …)" → "표준 레시피 5개 기준 추정"
+    // (영양사 출처 "영양사 제공 (학식 기준)"의 괄호는 그대로 둠)
+    parts.push(
+      result.source === 'recipe'
+        ? result.sourceLabel.replace(/\s*\(.*\)$/, '')
+        : result.sourceLabel
+    );
     if (result.note) {
       parts.push('참고: ' + result.note); // 영양사 참고 사항 (예: "육수 확인") - 안전에 중요
     }
@@ -253,9 +160,9 @@
 
   // [메뉴 3] 메뉴 이름 하나 → UI.menuItem이 원하는 모양으로 바꾸기
   function toMenuItem(menuName, index) {
-    const result = mockFind(menuName);
+    const result = allergenIndex.find(menuName);           // 찾기 기계 (lookup.js)
     const myAllergies = getMyAllergies();
-    const check = mockCheckMenu(result, myAllergies);
+    const check = checkMenu(result, myAllergies);          // 비교 기계 (lookup.js)
 
     return {
       id: state.date + '-' + index,
@@ -294,7 +201,7 @@
 
   // [그리기 3] 메뉴 영역: 범례 + 끼니 카드 (Figma 03)
   function renderUnconfiguredMenu(menuName, index) {
-    const result = mockFind(menuName);
+    const result = allergenIndex.find(menuName);
     const allergenNumbers = new Set(
       result.allergens.concat(result.possibleFromName).map(function (allergen) {
         return allergen.no;
@@ -331,7 +238,7 @@
     `;
   }
   function renderMenus() {
-    const day = MOCK_WEEKLY.days.find(function (day) {
+    const day = weekly.days.find(function (day) {
       return day.date === state.date;
     });
 
@@ -388,7 +295,7 @@
       return emptyState({
         icon: 'calendar',
         title: '아직 받은 식단 자료가 없습니다',
-        textHtml: 'SafeMeal은 영양사님께 받은 자료가 있는 날짜만 보여드려요. 자료를 받으면 날짜별 메뉴를 보여드릴게요.',
+        textHtml: 'SafeMeal은 학교 홈페이지에 식단이 올라온 날짜만 보여드려요. 식단이 올라오면 날짜별 메뉴를 보여드릴게요.',
         actions: UI.button({ label: '메뉴 이름으로 찾기', icon: 'search', href: 'search.html' }),
         hint: '날짜 아래 점(•)이 있는 날만 자료가 있습니다.',
       });
@@ -399,7 +306,7 @@
     return emptyState({
       icon: 'calendar', // TODO: 민경님이 calendar-x 추가하면 바꾸기
       title: '이 날짜는 자료를 확보하지 못했습니다',
-      textHtml: `SafeMeal은 영양사님께 받은 자료가 있는 날짜만 보여드려요. 신공학관의 마지막 자료는 <b>${UI.esc(lastText)}</b>입니다.`,
+      textHtml: `SafeMeal은 학교 홈페이지에 식단이 올라온 날짜만 보여드려요. 신공학관의 마지막 자료는 <b>${UI.esc(lastText)}</b>입니다.`,
       actions:
         UI.button({ label: dayjs(last).format('M월 D일') + ' 식단 보기', variant: 'primary', icon: 'calendar', attrs: { 'data-goto-date': last } }) +
         UI.button({ label: '메뉴 이름으로 찾기', icon: 'search', href: 'search.html' }),
@@ -490,13 +397,42 @@
   });
 
   document.addEventListener('sm:allergens-changed', function () {
+    if (!allergenIndex) return; // 아직 자료를 읽는 중이면 다 읽은 뒤 start()가 그려 줌
     renderBody();
   });
-  // [처음 한 번] 기본 날짜를 정하고 화면 그리기
-  state.date = getDefaultDate();
-  renderCafeteria();
-  renderDates();
-  renderBody();
+  // [처음 한 번] 자료 파일 4개 읽기 → 찾기 기계 만들기 → 기본 날짜 정하기 → 화면 그리기
+  // 함수로 만들어 두면 나중에 "다시 시도" 버튼에서 start()만 다시 부르면 됨
+  async function start() {
+    try {
+      // 파일 4개를 한 번에 요청하고, 4개가 모두 도착할 때까지 기다림
+      // (fetch 경로는 menu.js 위치가 아니라 index.html 위치 기준)
+      const [weeklyData, dietitian, recipes, rules] = await Promise.all([
+        getJson('data/weekly-menu.json'),          // 이번 주 메뉴
+        getJson('data/dietitian-allergens.json'),  // 영양사 성분표
+        getJson('data/recipe-allergens.min.json'), // 식약처 레시피 (화면용 작은 파일)
+        getJson('data/allergen_rules.json'),       // 메뉴 이름 → 알레르기 규칙
+      ]);
+
+      weekly = weeklyData;                                           // 빈 메뉴판에 진짜 메뉴 넣기
+      allergenIndex = createAllergenIndex(dietitian, recipes, rules); // 찾기 기계 완성
+
+      state.date = getDefaultDate(); // 메뉴가 있어야 기본 날짜를 고를 수 있음
+      renderCafeteria();
+      renderDates();
+      renderBody();
+    } catch (error) {
+      console.error('식단 자료를 불러오지 못했어요:', error); // 실패 화면은 3단계에서
+    }
+  }
+
+  // 파일 하나 받아서 JSON으로 바꾸기 (404 같은 서버 오류도 실패로 처리)
+  async function getJson(url) {
+    const r = await fetch(url);
+    if (!r.ok) throw new Error(url + ' (' + r.status + ')');
+    return r.json();
+  }
+
+  start();
 
 
 })();
