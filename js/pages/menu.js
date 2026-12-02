@@ -341,9 +341,28 @@
     });
   }
 
-  // [그리기 5-2] 자료를 받는 동안 잠깐 보여 줄 안내
+  // [그리기 5-2] 자료를 받는 동안 보여 줄 스켈레톤 (범례 + 끼니 카드 뼈대, 모양은 menu.css)
+  // 회색 상자는 화면 읽기 프로그램에 의미가 없어서 숨기고(aria-hidden), 대신 sr-only 글자로 알려 줌
   function renderLoading() {
-    return UI.callout({ variant: 'note', text: '식단 자료를 불러오는 중이에요…' });
+    const row = `
+      <div class="menu-skeleton__row">
+        <div class="menu-skeleton__text">
+          <span class="menu-skeleton__bar menu-skeleton__bar--name"></span>
+          <span class="menu-skeleton__bar menu-skeleton__bar--desc"></span>
+        </div>
+        <span class="menu-skeleton__bar menu-skeleton__bar--badge"></span>
+      </div>`;
+    const legendPill = '<span class="menu-skeleton__bar menu-skeleton__bar--pill"></span>';
+
+    return `
+      <div class="menu-skeleton" role="status">
+        <span class="sr-only">식단 자료를 불러오는 중이에요</span>
+        <div class="menu-skeleton__legend" aria-hidden="true">${legendPill.repeat(4)}</div>
+        <div class="menu-skeleton__card" aria-hidden="true">
+          <span class="menu-skeleton__bar menu-skeleton__bar--title"></span>
+          ${row.repeat(5)}
+        </div>
+      </div>`;
   }
 
   // [그리기 6] 본문: 상황에 따라 세 갈래 중 하나
