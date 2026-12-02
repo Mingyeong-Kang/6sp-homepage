@@ -328,6 +328,24 @@
     });
   }
 
+  // [그리기 5-1] 자료 파일을 불러오지 못했을 때 (04와 같은 틀 + 다시 시도 버튼)
+  function renderLoadError() {
+    return emptyState({
+      icon: 'info', // TODO: 민경님이 cloud-off 추가하면 바꾸기
+      title: '식단 자료를 불러오지 못했습니다',
+      textHtml: '이번 주 메뉴와 알레르기 자료를 받는 중에 문제가 생겼어요. 인터넷 연결을 확인하고 다시 시도해 주세요.',
+      actions:
+        UI.button({ label: '다시 시도', variant: 'primary', attrs: { 'data-retry': true } }) + // TODO: refresh-cw 아이콘 추가되면 넣기
+        UI.button({ label: '메뉴 이름으로 찾기', icon: 'search', href: 'search.html' }),
+      hint: '계속 안 되면 잠시 후 다시 열어 주세요. 알레르기가 있으면 식당에 꼭 확인하세요.',
+    });
+  }
+
+  // [그리기 5-2] 자료를 받는 동안 잠깐 보여 줄 안내
+  function renderLoading() {
+    return UI.callout({ variant: 'note', text: '식단 자료를 불러오는 중이에요…' });
+  }
+
   // [그리기 6] 본문: 상황에 따라 세 갈래 중 하나
   function renderBody() {
     const notice = document.getElementById('allergy-settings-notice');
@@ -393,6 +411,11 @@
       state.cafeteria = gotoCafe.dataset.gotoCafeteria;
       renderCafeteria(); // 위쪽 식당 버튼 색도 바꿔야 하니까 다시 그리기
       renderBody();
+      return;
+    }
+    const retry = e.target.closest('[data-retry]');                  // 불러오기 실패 → "다시 시도"
+    if (retry) {
+      start();
     }
   });
 
@@ -403,6 +426,7 @@
   // [처음 한 번] 자료 파일 4개 읽기 → 찾기 기계 만들기 → 기본 날짜 정하기 → 화면 그리기
   // 함수로 만들어 두면 나중에 "다시 시도" 버튼에서 start()만 다시 부르면 됨
   async function start() {
+    bodySlot.innerHTML = renderLoading(); // 받는 동안 안내 (다시 시도를 눌렀을 때도 바로 반응이 보이게)
     try {
       // 파일 4개를 한 번에 요청하고, 4개가 모두 도착할 때까지 기다림
       // (fetch 경로는 menu.js 위치가 아니라 index.html 위치 기준)
@@ -421,7 +445,8 @@
       renderDates();
       renderBody();
     } catch (error) {
-      console.error('식단 자료를 불러오지 못했어요:', error); // 실패 화면은 3단계에서
+      console.error('식단 자료를 불러오지 못했어요:', error); // 개발자용: 어떤 파일이 왜 실패했는지
+      bodySlot.innerHTML = renderLoadError();                // 사용자용: 04 빈 상태 + 다시 시도
     }
   }
 
