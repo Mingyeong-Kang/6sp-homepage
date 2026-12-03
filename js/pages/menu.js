@@ -153,17 +153,26 @@
       parts.push('주요 19종 추정 불가');
     }
     // 출처는 항상 넣기 (안전 규칙 2번)
-    // 레시피 출처 뒤 괄호 속 레시피 이름은 길어서 뺌: "표준 레시피 5개 기준 추정 (떡볶이, …)" → "표준 레시피 5개 기준 추정"
-    // (영양사 출처 "영양사 제공 (학식 기준)"의 괄호는 그대로 둠)
-    parts.push(
-      result.source === 'recipe'
-        ? result.sourceLabel.replace(/\s*\(.*\)$/, '')
-        : result.sourceLabel
-    );
+    parts.push(shortSourceLabel(result));
     if (result.note) {
       parts.push('참고: ' + result.note); // 영양사 참고 사항 (예: "육수 확인") - 안전에 중요
     }
     return parts.join(' · ');
+  }
+
+  // 출처 문구 줄이기: 레시피 "2개 이상" 묶음일 때만 괄호 속 이름 목록을 뺌
+  //   "표준 레시피 5개 기준 추정 (떡볶이, …)" → "표준 레시피 5개 기준 추정"
+  // 아래는 괄호를 그대로 둠 (다른 요리로 추정했다는 표시라서 지우면 안 됨)
+  //   "표준 레시피 기준 추정 ('유린기')"           ← 돈까스유린기를 '유린기'로 추정
+  //   "표준 레시피 1개 기준 추정 (미니밥버거)"      ← 미니밥을 '미니밥버거'로 추정
+  //   "영양사 제공 (학식 기준)"
+  function shortSourceLabel(result) {
+    const label = result.sourceLabel;
+    const count = label.match(/레시피 (\d+)개/);
+    if (result.source === 'recipe' && count && Number(count[1]) >= 2) {
+      return label.replace(/\s*\(.*\)$/, '');
+    }
+    return label;
   }
 
   // [메뉴 3] 메뉴 이름 하나 → UI.menuItem이 원하는 모양으로 바꾸기
