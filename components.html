@@ -105,6 +105,18 @@
           { date: '2026-11-06', dow: '금', day: 6, hasData: false },
           { date: '2026-11-07', dow: '토', day: 7, hasData: false },
         ],
+      }) +
+      // showNav: false → 화살표 없이 한 주만 (식단 화면처럼 이번 주만 보여 줄 때)
+      UI.dateStrip({
+        selected: '2026-11-04',
+        showNav: false,
+        days: [
+          { date: '2026-11-02', dow: '월', day: 2, hasData: true },
+          { date: '2026-11-03', dow: '화', day: 3, hasData: true },
+          { date: '2026-11-04', dow: '수', day: 4, hasData: true },
+          { date: '2026-11-05', dow: '목', day: 5, hasData: false },
+          { date: '2026-11-06', dow: '금', day: 6, hasData: false },
+        ],
       });
     ['sm:segment', 'sm:date', 'sm:week'].forEach((name) =>
       document.addEventListener(name, (e) => { $('demo-event-log').textContent = `이벤트: ${name} ${JSON.stringify(e.detail)}`; })
