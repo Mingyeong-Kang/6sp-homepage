@@ -32,6 +32,10 @@
   // 이것도 맨 아래 [처음 한 번]에서 자료 파일 3개를 읽은 뒤에 채움
   let allergenIndex = null;
 
+  // 지금 화면에 그린 메뉴들: 메뉴 번호(data-menu-id) → 메뉴 이름
+  // 메뉴 한 줄을 누르면 이 표에서 이름을 찾아 상세 시트를 엶 (renderMenus가 그릴 때마다 새로 채움)
+  const shownMenus = new Map();
+
   // 설정 패널에서 저장한 알레르기 번호를 이름으로 변환
   function getMyAllergies() {
     try {
@@ -180,9 +184,11 @@
     const result = allergenIndex.find(menuName);           // 찾기 기계 (lookup.js)
     const myAllergies = getMyAllergies();
     const check = checkMenu(result, myAllergies);          // 비교 기계 (lookup.js)
+    const id = state.date + '-' + index;
+    shownMenus.set(id, menuName);                          // 누르면 이름을 찾을 수 있게 기록
 
     return {
-      id: state.date + '-' + index,
+      id: id,
       name: menuName,
       desc: buildDesc(result),
       status: LEVEL_TO_STATUS[check.level],
@@ -234,6 +240,7 @@
       : '성분 ' + allergenNumbers.size + '종';
 
     const id = state.date + '-' + index;
+    shownMenus.set(id, menuName);                          // 누르면 이름을 찾을 수 있게 기록
 
     return `
       <button
@@ -280,6 +287,7 @@
       return day.date === state.date;
     });
     const corners = getCorners(day);
+    shownMenus.clear(); // 날짜가 바뀌면 이전 날짜 메뉴 기록은 지우고 새로 채움
 
     // 메뉴 번호는 "코너번호-줄번호" (예: 1-0) → 코너가 달라도 data-menu-id가 겹치지 않게
     if (getMyAllergies().length === 0) {
@@ -473,8 +481,19 @@
     renderBody();
   });
 
-  // [신호 받기 3] 빈 상태 박스 안 버튼 누르기
+  // [신호 받기 3] 본문 안 버튼 누르기 (메뉴 한 줄, 빈 상태 박스 버튼)
   bodySlot.addEventListener('click', (e) => {
+    const menuBtn = e.target.closest('[data-menu-id]');              // 메뉴 한 줄 → 상세 시트 (장은서 detail.js)
+    if (menuBtn) {
+      const name = shownMenus.get(menuBtn.dataset.menuId);
+      const day = weekly.days.find((d) => d.date === state.date);
+      if (name) {
+        // 누른 날짜·끼니를 같이 넘기면 시트 위쪽에 "12/4(금) 중식"처럼 먼저 보여 줌
+        openMenuDetail(name, { date: state.date, meal: day ? day.meal : '' });
+      }
+      return;
+    }
+
     const gotoDate = e.target.closest('[data-goto-date]');           // "○월 ○일 식단 보기"
     if (gotoDate) {
       state.date = gotoDate.dataset.gotoDate;
