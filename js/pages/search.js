@@ -121,9 +121,13 @@
   //    처음부터 자모로 비교하면 상관없는 메뉴가 섞여서 보조로만 사용
   function fuzzySearch(q) {
     if (typeof Fuse !== 'function') return [];
+    // 점수가 같으면 짧은 이름 먼저 ("제욱볶음" → "제육볶음"이 "숯불맛매콤제육볶음"보다 앞)
+    const byScoreThenLength = (a, b) =>
+      Math.abs(a.score - b.score) > 1e-6 ? a.score - b.score : a.item.key.length - b.item.key.length;
     const search = (key, query, threshold) =>
-      new Fuse(currentMenus, { keys: [key], threshold: threshold, ignoreLocation: true })
+      new Fuse(currentMenus, { keys: [key], threshold: threshold, ignoreLocation: true, includeScore: true })
         .search(query)
+        .sort(byScoreThenLength)
         .map((r) => r.item);
     const bySyllable = search('key', q, 0.34);
     if (bySyllable.length) return bySyllable;
