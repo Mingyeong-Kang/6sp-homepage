@@ -57,7 +57,7 @@
       const md = toMonthDay(day.date);
       const corners = day.corners && day.corners.length ? day.corners : [{ name: '', menus: day.menus }];
       corners.forEach((corner) => {
-        corner.menus.forEach((name) => {
+        (corner.menus || []).forEach((name) => {
           const key = normalizeMenuName(name);
           const category = [day.meal, corner.name].filter(Boolean).join(' ');
           if (!thisWeek.has(key)) thisWeek.set(key, { name: name, category: category, dates: [], categoryByDate: {} });
@@ -76,6 +76,16 @@
       return { ...old, category: menu.category, categoryByDate: menu.categoryByDate, dates: [...menu.dates, ...oldDates], weekly: true };
     });
     return [...weekMenus, ...baseMenus.filter((m) => !thisWeek.has(normalizeMenuName(m.name)))];
+  }
+
+  // 이번 주 식단은 선택 자료: 내용이 이상해서 합치다 실패해도 영양사 자료는 그대로 씀
+  function safeMergeWeekly(baseMenus, weekly) {
+    try {
+      return mergeWeekly(baseMenus, weekly);
+    } catch (error) {
+      console.error('weekly-menu.json을 합치지 못했어요', error);
+      return baseMenus;
+    }
   }
 
   // 404 같은 서버 오류도 실패로 처리 (r.ok 확인 없이 json()을 부르면 오류 원인이 가려짐)
@@ -97,7 +107,7 @@
       weeklyDate = String((weekly && weekly.fetchedAt) || '').slice(0, 10);
       return {
         index: createAllergenIndex(dietitian, recipes, rules),
-        menus: mergeWeekly(dietitian.menus, weekly),
+        menus: safeMergeWeekly(dietitian.menus, weekly),
       };
     }).catch((error) => {
       loading = null;
@@ -231,10 +241,11 @@
         const entry = withDate(found, options.date);
         show(entry, index.find(entry.name));
       })
-      .catch(() => {
+      .catch((error) => {
+        console.error(error); // 자료 오류와 코드 오류를 구분할 수 있게 원인을 남김
         UI.openSheet({
           title: name,
-          body: UI.callout({ variant: 'warn', title: '자료를 불러오지 못했어요', text: '잠시 후 다시 시도해 주세요.' }),
+          body: UI.callout({ variant: 'warn', title: '상세 정보를 열지 못했어요', text: '잠시 후 다시 시도해 주세요.' }),
           actions: UI.button({ label: '닫기', variant: 'primary', attrs: { 'data-sheet-close': true } }),
         });
       })

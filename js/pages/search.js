@@ -190,7 +190,8 @@
     index = data.index;
     currentMenus = data.menus.map((m) => buildMenu(index, m));
     refresh();
-  }).catch(() => {
+  }).catch((error) => {
+    console.error(error);
     resultsSlot.innerHTML = UI.callout({
       variant: 'warn',
       title: '자료를 불러오지 못했어요',
