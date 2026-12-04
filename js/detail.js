@@ -5,7 +5,7 @@
  *
  * 사용
  *   openMenuDetail('배추김치');                          // 메뉴 이름으로 열기
- *   openMenuDetail('배추김치', { date: '2026-12-03' });  // 누른 날짜를 앞에 표시
+ *   openMenuDetail('배추김치', { date: '2026-12-03', meal: '중식' });  // 누른 날짜·끼니를 앞에 표시
  */
 (function () {
   'use strict';
@@ -18,18 +18,46 @@
   let loading = null;
   let opening = false;
 
-  // "2026-11-30" → "11/30"
-  function toMonthDay(isoDate) {
-    const [, month, date] = isoDate.split('-').map(Number);
-    return `${month}/${date}`;
+  /* ---------------- 날짜·끼니 ---------------- */
+
+  const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+  // 날짜는 두 형식: 이번 주 식단 "2026-11-30", 영양사 자료 "10/26"(연도 없음 → 자료가 만들어진 해로 봄)
+  function dateParts(date) {
+    if (ISO_DATE.test(date)) return date.split('-').map(Number);
+    const [month, day] = date.split('/').map(Number);
+    return [Number(dataDate.slice(0, 4)) || new Date().getFullYear(), month, day];
   }
 
-  // 연도 없는 "10/26" 형식 → 자료가 만들어진 해를 붙여 요일 계산
-  function formatDate(md) {
-    const [m, d] = md.split('/').map(Number);
-    const year = Number(dataDate.slice(0, 4)) || new Date().getFullYear();
-    const weekday = '일월화수목금토'[new Date(year, m - 1, d).getDay()];
-    return `${m}/${d}(${weekday})`;
+  function formatDate(date) {
+    const [year, month, day] = dateParts(date);
+    const weekday = '일월화수목금토'[new Date(year, month - 1, day).getDay()];
+    return `${month}/${day}(${weekday})`;
+  }
+
+  function isSameDay(a, b) {
+    return dateParts(a).join('-') === dateParts(b).join('-');
+  }
+
+  // 메뉴가 나온 날 목록: [{ date, meal, category }]
+  function servingsOf(entry) {
+    if (entry.servings) return entry.servings;
+    return (entry.dates || []).map((date) => ({ date: date, meal: entry.category, category: entry.category }));
+  }
+
+  function formatServing(serving) {
+    return [formatDate(serving.date), serving.category].filter(Boolean).join(' ');
+  }
+
+  // "11/30(월), 12/1(화) 중식 한식 · 10/26(월) 중식" 처럼 끼니가 같은 날끼리 묶음
+  function servedText(servings) {
+    if (!servings.length) return '날짜 정보 없음';
+    const groups = new Map();
+    servings.forEach((s) => {
+      if (!groups.has(s.category)) groups.set(s.category, []);
+      groups.get(s.category).push(formatDate(s.date));
+    });
+    return Array.from(groups, ([category, dates]) => `${dates.join(', ')} ${category}`.trim()).join(' · ');
   }
 
   function getMyAllergies() {
@@ -54,16 +82,18 @@
     if (!weekly || !Array.isArray(weekly.days)) return baseMenus;
     const thisWeek = new Map();
     weekly.days.forEach((day) => {
-      const md = toMonthDay(day.date);
+      if (!ISO_DATE.test(day.date)) throw new Error(`weekly-menu.json 날짜 형식 오류: ${day.date}`);
       const corners = day.corners && day.corners.length ? day.corners : [{ name: '', menus: day.menus }];
       corners.forEach((corner) => {
         (corner.menus || []).forEach((name) => {
           const key = normalizeMenuName(name);
           const category = [day.meal, corner.name].filter(Boolean).join(' ');
-          if (!thisWeek.has(key)) thisWeek.set(key, { name: name, category: category, dates: [], categoryByDate: {} });
-          const found = thisWeek.get(key);
-          if (!found.dates.includes(md)) found.dates.push(md);
-          found.categoryByDate[md] = category;
+          if (!thisWeek.has(key)) thisWeek.set(key, { name: name, category: category, servings: [] });
+          const { servings } = thisWeek.get(key);
+          // 같은 날이라도 중식·석식은 따로 보관
+          if (!servings.some((s) => s.date === day.date && s.category === category)) {
+            servings.push({ date: day.date, meal: day.meal || '', category: category });
+          }
         });
       });
     });
@@ -72,8 +102,8 @@
     const weekMenus = Array.from(thisWeek, ([key, menu]) => {
       const old = baseByKey.get(key);
       if (!old) return { ...menu, weekly: true };
-      const oldDates = (old.dates || []).filter((d) => !menu.dates.includes(d));
-      return { ...old, category: menu.category, categoryByDate: menu.categoryByDate, dates: [...menu.dates, ...oldDates], weekly: true };
+      const oldServings = servingsOf(old).filter((o) => !menu.servings.some((s) => isSameDay(o.date, s.date)));
+      return { ...old, category: menu.category, servings: [...menu.servings, ...oldServings], weekly: true };
     });
     return [...weekMenus, ...baseMenus.filter((m) => !thisWeek.has(normalizeMenuName(m.name)))];
   }
@@ -193,10 +223,9 @@
 
   // 상세 시트 본문: 경고, 내 알레르기 판정, 성분, 출처·날짜
   function buildBody(entry, result) {
-    const dates = entry.dates || [];
     const rows = [buildAlert(result), buildJudgeSection(result), buildIngredientSection(result)];
     rows.push(UI.infoRow('출처', result.sourceLabel));
-    rows.push(UI.infoRow('제공된 날', dates.length ? dates.map(formatDate).join(', ') + ' ' + entry.category : '날짜 정보 없음'));
+    rows.push(UI.infoRow('제공된 날', servedText(servingsOf(entry))));
     if (entry.weekly && weeklyDate) rows.push(UI.infoRow('식단 수집일', weeklyDate));
     // 영양사 자료의 날짜와 "영양사 참고"는 영양사 자료로 판정한 메뉴에만 (추정 메뉴에 붙이면 영양사가 확인한 것처럼 보임)
     if (result.confidence === 'high' && dataDate) rows.push(UI.infoRow('자료 정리일', dataDate));
@@ -206,9 +235,8 @@
 
   // 위쪽 칩: 식당, 제공된 날짜와 끼니
   function buildMeta(entry) {
-    const dates = entry.dates || [];
-    const when = dates.length ? `${formatDate(dates[0])} ${entry.category}` : entry.category;
-    return ['신공학관', when].filter(Boolean);
+    const first = servingsOf(entry)[0];
+    return ['신공학관', first ? formatServing(first) : entry.category].filter(Boolean);
   }
 
   // 이미 찾아 둔 메뉴(entry)와 판정 자료(result)로 시트 열기
@@ -222,15 +250,17 @@
     });
   }
 
-  // 누른 날짜를 맨 앞에 두어 위쪽 칩에 그 날짜가 보이게 함
-  function withDate(entry, isoDate) {
-    if (!isoDate) return entry;
-    const md = toMonthDay(isoDate);
-    const category = (entry.categoryByDate && entry.categoryByDate[md]) || entry.category;
-    return { ...entry, category: category, dates: [md, ...(entry.dates || []).filter((d) => d !== md)] };
+  // 누른 날짜·끼니를 맨 앞에 두어 위쪽 칩에 보이게 함
+  function withClicked(entry, date, meal) {
+    if (!date) return entry;
+    const servings = servingsOf(entry);
+    const isClicked = (s) => isSameDay(s.date, date) && (!meal || s.meal === meal);
+    const clicked = servings.filter(isClicked);
+    const first = clicked.length ? clicked : [{ date: date, meal: meal || '', category: meal || entry.category }];
+    return { ...entry, servings: [...first, ...servings.filter((s) => !isClicked(s))] };
   }
 
-  // 메뉴 이름(과 날짜)으로 상세 시트 열기
+  // 메뉴 이름(과 날짜, 끼니)으로 상세 시트 열기
   function openMenuDetail(name, options = {}) {
     if (opening) return Promise.resolve(); // 자료를 불러오는 동안 두 번 눌러도 시트는 하나만
     opening = true;
@@ -238,7 +268,7 @@
       .then(({ index, menus }) => {
         const key = normalizeMenuName(name);
         const found = menus.find((m) => normalizeMenuName(m.name) === key) || { name: name, category: '', dates: [] };
-        const entry = withDate(found, options.date);
+        const entry = withClicked(found, options.date, options.meal);
         show(entry, index.find(entry.name));
       })
       .catch((error) => {
@@ -254,6 +284,6 @@
       });
   }
 
-  window.MenuDetail = { LEVEL_TO_STATUS, load, show, certainty, formatDate, getMyAllergies };
+  window.MenuDetail = { LEVEL_TO_STATUS, load, show, certainty, servingsOf, formatServing, getMyAllergies };
   window.openMenuDetail = openMenuDetail;
 })();

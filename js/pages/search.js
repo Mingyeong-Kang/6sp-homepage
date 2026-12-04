@@ -14,16 +14,16 @@
   const chipsSlot = document.getElementById('search-chips');
   const guideSlot = document.getElementById('search-guide');
 
-  const { LEVEL_TO_STATUS, formatDate, getMyAllergies, certainty } = MenuDetail;
+  const { LEVEL_TO_STATUS, servingsOf, formatServing, getMyAllergies, certainty } = MenuDetail;
 
   let currentMenus = [];
   let cafeteria = 'all'; // 식당 칩: 'all' 또는 SM.CAFETERIAS의 id
 
   // 결과 한 줄 설명: 식당 · 제공된 날, 확정(추정)/가능 성분 번호
   function buildDesc(entry, result) {
-    const dates = entry.dates || [];
-    const where = dates.length
-      ? `신공학관 · ${formatDate(dates[0])} ${entry.category}`
+    const first = servingsOf(entry)[0];
+    const where = first
+      ? `신공학관 · ${formatServing(first)}`
       : `신공학관 ${entry.category} · 날짜 정보 없음`;
     const nums = (list) => list.map((a) => SM.circled(a.no)).join('');
     const parts = [];
