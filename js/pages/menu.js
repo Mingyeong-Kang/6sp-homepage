@@ -211,10 +211,8 @@
     datesSlot.innerHTML = UI.dateStrip({
       days: buildWeekDays(state.date),
       selected: state.date,
-      // 학교 식단도 이번 주만 공개해서 다른 주로 이동하지 않음
-      // 화살표는 menu.css에서 숨김 (UI.dateStrip에 숨김 옵션이 없어서). 혹시 보여도 눌리지 않게 끔
-      canPrev: false,
-      canNext: false,
+      // 학교 식단도 이번 주만 공개해서 다른 주로 이동하지 않음 → 이전·다음 주 화살표를 아예 그리지 않음
+      showNav: false,
     });
   }
 
@@ -357,7 +355,7 @@
     const last = dates[dates.length - 1];  // 가장 마지막 자료 날짜
     const lastText = dayjs(last).format('M월 D일 (dd)');
     return emptyState({
-      icon: 'calendar', // TODO: 민경님이 calendar-x 추가하면 바꾸기
+      icon: 'calendar-x',
       title: '이 날짜는 자료를 확보하지 못했습니다',
       textHtml: `SafeMeal은 학교 홈페이지에 식단이 올라온 날짜만 보여드려요. 신공학관의 마지막 자료는 <b>${UI.esc(lastText)}</b>입니다.`,
       actions:
@@ -371,7 +369,7 @@
   // [그리기 5] 진선미관 준비 중 (04와 같은 틀, 문구만 다름)
   function renderPreparing() {
     return emptyState({
-      icon: 'info', // TODO: 민경님이 construction 추가하면 바꾸기
+      icon: 'construction',
       title: '진선미관 자료는 준비 중입니다',
       textHtml: '지금은 신공학관 식단만 제공해요. 진선미관은 영양사님 자료를 받으면 추가할 예정이에요.',
       actions:
@@ -384,11 +382,11 @@
   // [그리기 5-1] 자료 파일을 불러오지 못했을 때 (04와 같은 틀 + 다시 시도 버튼)
   function renderLoadError() {
     return emptyState({
-      icon: 'info', // TODO: 민경님이 cloud-off 추가하면 바꾸기
+      icon: 'cloud-off',
       title: '식단 자료를 불러오지 못했습니다',
       textHtml: '이번 주 메뉴와 알레르기 자료를 받는 중에 문제가 생겼어요. 인터넷 연결을 확인하고 다시 시도해 주세요.',
       actions:
-        UI.button({ label: '다시 시도', variant: 'primary', attrs: { 'data-retry': true } }) + // TODO: refresh-cw 아이콘 추가되면 넣기
+        UI.button({ label: '다시 시도', variant: 'primary', icon: 'refresh-cw', attrs: { 'data-retry': true } }) +
         UI.button({ label: '메뉴 이름으로 찾기', icon: 'search', href: 'search.html' }),
       hint: '계속 안 되면 잠시 후 다시 열어 주세요. 알레르기가 있으면 식당에 꼭 확인하세요.',
     });
