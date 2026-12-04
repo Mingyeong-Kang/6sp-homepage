@@ -33,13 +33,6 @@
   color: var(--color-text-3);
 }
 
-/* 날짜 띠의 이전·다음 주 화살표 숨기기
-   학교 식단도 이번 주만 공개해서 다른 주로 갈 수 없음. UI.dateStrip에 숨김 옵션이 없어서 식단 화면 안에서만 숨김
-   (dateStrip을 쓰는 곳은 식단 화면뿐. 민경님이 옵션을 추가하면 이 규칙은 지우기) */
-.menu-head__dates .date-strip__nav {
-  display: none;
-}
-
 /* 지난주 식단 안내와 아래 범례 사이 간격 */
 .menu-past-week {
   margin-bottom: 1rem;     /* 16px */

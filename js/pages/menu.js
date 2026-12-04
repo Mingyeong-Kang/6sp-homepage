@@ -32,6 +32,10 @@
   // 이것도 맨 아래 [처음 한 번]에서 자료 파일 3개를 읽은 뒤에 채움
   let allergenIndex = null;
 
+  // 지금 화면에 그린 메뉴들: 메뉴 번호(data-menu-id) → 메뉴 이름
+  // 메뉴 한 줄을 누르면 이 표에서 이름을 찾아 상세 시트를 엶 (renderMenus가 그릴 때마다 새로 채움)
+  const shownMenus = new Map();
+
   // 설정 패널에서 저장한 알레르기 번호를 이름으로 변환
   function getMyAllergies() {
     try {
@@ -180,9 +184,11 @@
     const result = allergenIndex.find(menuName);           // 찾기 기계 (lookup.js)
     const myAllergies = getMyAllergies();
     const check = checkMenu(result, myAllergies);          // 비교 기계 (lookup.js)
+    const id = state.date + '-' + index;
+    shownMenus.set(id, menuName);                          // 누르면 이름을 찾을 수 있게 기록
 
     return {
-      id: state.date + '-' + index,
+      id: id,
       name: menuName,
       desc: buildDesc(result),
       status: LEVEL_TO_STATUS[check.level],
@@ -211,10 +217,8 @@
     datesSlot.innerHTML = UI.dateStrip({
       days: buildWeekDays(state.date),
       selected: state.date,
-      // 학교 식단도 이번 주만 공개해서 다른 주로 이동하지 않음
-      // 화살표는 menu.css에서 숨김 (UI.dateStrip에 숨김 옵션이 없어서). 혹시 보여도 눌리지 않게 끔
-      canPrev: false,
-      canNext: false,
+      // 학교 식단도 이번 주만 공개해서 다른 주로 이동하지 않음 → 이전·다음 주 화살표를 아예 그리지 않음
+      showNav: false,
     });
   }
 
@@ -236,6 +240,7 @@
       : '성분 ' + allergenNumbers.size + '종';
 
     const id = state.date + '-' + index;
+    shownMenus.set(id, menuName);                          // 누르면 이름을 찾을 수 있게 기록
 
     return `
       <button
@@ -282,6 +287,7 @@
       return day.date === state.date;
     });
     const corners = getCorners(day);
+    shownMenus.clear(); // 날짜가 바뀌면 이전 날짜 메뉴 기록은 지우고 새로 채움
 
     // 메뉴 번호는 "코너번호-줄번호" (예: 1-0) → 코너가 달라도 data-menu-id가 겹치지 않게
     if (getMyAllergies().length === 0) {
@@ -357,7 +363,7 @@
     const last = dates[dates.length - 1];  // 가장 마지막 자료 날짜
     const lastText = dayjs(last).format('M월 D일 (dd)');
     return emptyState({
-      icon: 'calendar', // TODO: 민경님이 calendar-x 추가하면 바꾸기
+      icon: 'calendar-x',
       title: '이 날짜는 자료를 확보하지 못했습니다',
       textHtml: `SafeMeal은 학교 홈페이지에 식단이 올라온 날짜만 보여드려요. 신공학관의 마지막 자료는 <b>${UI.esc(lastText)}</b>입니다.`,
       actions:
@@ -371,7 +377,7 @@
   // [그리기 5] 진선미관 준비 중 (04와 같은 틀, 문구만 다름)
   function renderPreparing() {
     return emptyState({
-      icon: 'info', // TODO: 민경님이 construction 추가하면 바꾸기
+      icon: 'construction',
       title: '진선미관 자료는 준비 중입니다',
       textHtml: '지금은 신공학관 식단만 제공해요. 진선미관은 영양사님 자료를 받으면 추가할 예정이에요.',
       actions:
@@ -384,11 +390,11 @@
   // [그리기 5-1] 자료 파일을 불러오지 못했을 때 (04와 같은 틀 + 다시 시도 버튼)
   function renderLoadError() {
     return emptyState({
-      icon: 'info', // TODO: 민경님이 cloud-off 추가하면 바꾸기
+      icon: 'cloud-off',
       title: '식단 자료를 불러오지 못했습니다',
       textHtml: '이번 주 메뉴와 알레르기 자료를 받는 중에 문제가 생겼어요. 인터넷 연결을 확인하고 다시 시도해 주세요.',
       actions:
-        UI.button({ label: '다시 시도', variant: 'primary', attrs: { 'data-retry': true } }) + // TODO: refresh-cw 아이콘 추가되면 넣기
+        UI.button({ label: '다시 시도', variant: 'primary', icon: 'refresh-cw', attrs: { 'data-retry': true } }) +
         UI.button({ label: '메뉴 이름으로 찾기', icon: 'search', href: 'search.html' }),
       hint: '계속 안 되면 잠시 후 다시 열어 주세요. 알레르기가 있으면 식당에 꼭 확인하세요.',
     });
@@ -475,8 +481,19 @@
     renderBody();
   });
 
-  // [신호 받기 3] 빈 상태 박스 안 버튼 누르기
+  // [신호 받기 3] 본문 안 버튼 누르기 (메뉴 한 줄, 빈 상태 박스 버튼)
   bodySlot.addEventListener('click', (e) => {
+    const menuBtn = e.target.closest('[data-menu-id]');              // 메뉴 한 줄 → 상세 시트 (장은서 detail.js)
+    if (menuBtn) {
+      const name = shownMenus.get(menuBtn.dataset.menuId);
+      const day = weekly.days.find((d) => d.date === state.date);
+      if (name) {
+        // 누른 날짜·끼니를 같이 넘기면 시트 위쪽에 "12/4(금) 중식"처럼 먼저 보여 줌
+        openMenuDetail(name, { date: state.date, meal: day ? day.meal : '' });
+      }
+      return;
+    }
+
     const gotoDate = e.target.closest('[data-goto-date]');           // "○월 ○일 식단 보기"
     if (gotoDate) {
       state.date = gotoDate.dataset.gotoDate;
