@@ -1,113 +1,89 @@
 # Ewha SafeMeal
 
-Ewha SafeMeal is a static website that helps Ewha Womans University students check allergen information for campus meals. Students can select from 19 allergen categories to see how each dish matches their preferences.
+Ewha SafeMeal helps Ewha Womans University students check campus cafeteria menus and look up allergen information before eating. Students can select the allergens they want to avoid from 19 categories and see whether a dish may contain any of their selected allergens.
 
 Developed by **Team 6sp** for the **Open Software Platform** course.
 
-> The current MVP and demo cover the New Engineering Building cafeteria. Jinseonmi-gwan is displayed as “준비 중” (Coming soon) on the menu and search pages. The weekly menu page uses sample menus and test allergen results. The search page uses `js/lookup.js` to look up dietitian records for 58 dishes served from October 26 through November 6. Confirm ingredients with cafeteria staff or the dietitian before making meal decisions.
+[Open Ewha SafeMeal](https://mingyeong-kang.github.io/6sp-homepage/)
 
-## Implementation status
+## What you can do
 
-| Feature | Status | Details |
-| --- | --- | --- |
-| Shared responsive UI | Implemented | Desktop header and footer, mobile navigation, cards, badges, and dialogs |
-| Allergen preferences | Implemented | Select, clear, and save preferences in the current browser. Saved choices appear in the header and update personalized allergen badges. |
-| Cafeteria and date selection | Partially implemented | Browse sample lunches, move between weeks, and see empty states for dates without data. Jinseonmi-gwan displays “준비 중” within the current demo scope. |
-| Personalized allergen badges | Partially implemented | The search page uses actual dataset records and `checkMenu()` to compare dishes with saved preferences. Only the weekly menu page (`js/menu.js`) still uses mock data through `MOCK_WEEKLY` and `mockFind`. |
-| Allergen lookup and data generation | Implemented | Lookup module, dietitian spreadsheet import, and MFDS recipe data generation |
-| Automated recipe updates | Implemented | GitHub Actions is scheduled to run every Monday at 03:00 KST and opens or updates a pull request when recipe data changes. |
-| Menu search and details | Implemented | Search by dish name, filter by cafeteria, and see an empty state when there are no results. The detail sheet shows the allergen result, ingredients, source, and date. `js/search.js` uses `js/lookup.js` and fetches three JSON files from `data/`. |
-| Data guide | Implemented | Includes an allergen warning, explanations of the four status labels, a data source table, lookup criteria for 19 allergen categories, and an open-source dependency list. |
+- **Browse the weekly menu.** Choose a date to see meals at the New Engineering Building cafeteria. Jinseonmi-gwan is currently marked as coming soon.
+- **Open a dish from the menu.** Select a dish to see its serving date, meal, available allergen information, and data source. If the dish was served on multiple days, the date selected on the menu appears first.
+- **Search by dish name.** Search the weekly menu and cafeteria records, filter by cafeteria, and open a result to see its details.
+- **Save allergen preferences.** Choose from 19 categories to see personalized results on the menu and in dish details. Preferences are saved in the current browser without an account.
+- **Check the data guide.** Learn what each result means and where the information comes from.
 
-Preferences are stored without an account as an array of allergen IDs under `safemeal.allergenIds` in browser local storage.
+## Allergen information
 
-## Allergen data
+The weekly menu comes from Ewha's campus dining page. The menu and search pages use the same lookup module and dish detail view.
 
-The search page uses `js/lookup.js` to search the New Engineering Building cafeteria dietitian's ingredient and allergen records for 58 dishes served from October 26 through November 6. The weekly menu page currently uses its own sample data.
+The lookup checks the cafeteria dietitian's records first, then looks for a matching recipe from the Ministry of Food and Drug Safety (MFDS). When needed, it checks parts of a dish separately or uses clues from the dish name. Dish details show the source so users can distinguish dietitian records from estimates.
 
-The lookup module checks the dietitian's records first, then searches for a matching Ministry of Food and Drug Safety (MFDS) recipe. If needed, it searches for components of a dish separately and then falls back to keyword hints from the dish name. The module returns the source and confidence of the result.
-
-| File | Purpose |
+| Result | Meaning |
 | --- | --- |
-| `data/dietitian-allergens.json` | Allergen records converted from the cafeteria dietitian's spreadsheets |
-| `data/recipe-allergens.json` | Full MFDS recipe dataset with ingredient and allergen details |
-| `data/recipe-allergens.min.json` | Compact recipe dataset for browser lookup |
-| `data/allergen_rules.json` | Keyword and exclusion rules for allergen detection |
-| `js/lookup.js` | Dish-name normalization, source matching, and comparison with saved preferences |
-
-### Status labels
-
-| Label | Meaning |
-| --- | --- |
-| Contains | The result lists an allergen that matches a saved preference. Check the source to see whether the result is an estimate. |
+| Contains | The available record or estimate lists an allergen that matches a saved preference. |
 | May contain | The available information suggests a possible match. |
-| Insufficient information | The available information is missing or too uncertain to determine a match. |
-| No known match | The available information shows no match. This label does not establish that the dish is safe. |
+| Insufficient information | The information is missing or too uncertain to determine a match. |
+| No known match | The available information shows no match with the saved preferences. |
 
-Dietitian records cover primary ingredients and may omit components of processed foods, sauces, or seasonings. Standard recipes and dish-name estimates can differ from what a cafeteria serves. Confirm ingredients and possible cross-contact with cafeteria staff or the dietitian before relying on allergen information.
+Dietitian records may omit ingredients in processed foods, sauces, and seasonings. Standard recipes and name-based estimates can differ from what the cafeteria serves. A result of “No known match” does not establish that a dish is safe. Confirm ingredients and possible cross-contact with cafeteria staff or the dietitian before eating.
+
+See the [data guide](docs/data.md) for more on the datasets and lookup rules.
 
 ## Run locally
 
-From the repository root, start a static file server:
+The site uses HTML, CSS, JavaScript, and JSON. No frontend build is required. Start a local server from the repository root.
 
 ```sh
 python -m http.server 8000
 ```
 
-Open `http://localhost:8000` for the menu or `http://localhost:8000/components.html` for the component preview. VS Code Live Server also works. The site requires no frontend build step. Use a local server when working with JSON requests, since browsers may block them when opening HTML files directly.
+Open `http://localhost:8000` for the menu, or `http://localhost:8000/components.html` for the component preview. Use a local server so the browser can load the JSON datasets.
 
-## Update the datasets
-
-### MFDS recipe data
-
-Copy `.env.example` to `.env`, set `FOODSAFETY_API_KEY`, and run:
+Run the menu collection tests with the following command.
 
 ```sh
-python scripts/build_recipes.py
+python -m unittest discover -s tests -v
 ```
 
-The script preserves the existing output if the response is incomplete or the recipe count falls by more than 10%. The scheduled workflow uses the repository's `FOODSAFETY_API_KEY` Actions secret and submits changed data through the `bot/update-recipes` branch.
+## Data updates
 
-### Dietitian data
+| Dataset | Contents and update process |
+| --- | --- |
+| `data/weekly-menu.json` | Weekly menu collected from Ewha's campus dining page by `scripts/fetch_menu.py`. |
+| `data/dietitian-allergens.json` | Cafeteria allergen records generated from approved dietitian spreadsheets by `scripts/build_dietitian.py`. |
+| `data/recipe-allergens.json` and `data/recipe-allergens.min.json` | Full and browser-ready MFDS recipe datasets generated by `scripts/build_recipes.py`. |
+| `data/allergen_rules.json` | Keywords and exclusion rules used when checking dish names. |
 
-Place the approved spreadsheet in `data/source/` and list it first in `SOURCE_FILES` in `scripts/build_dietitian.py`. Confirm permission before publishing source spreadsheets.
+The weekly menu workflow is scheduled for **7:00 a.m. KST on weekdays**. It runs the menu parser tests and checks for new data. When the menu changes, the workflow opens or updates a pull request from `bot/update-menu` for review. It keeps the existing dataset when the scrape returns no menu items.
 
-```sh
-python -m pip install openpyxl
-python scripts/build_dietitian.py
-```
+The MFDS recipe workflow is scheduled for **3:00 a.m. KST on Mondays**. It uses the `FOODSAFETY_API_KEY` Actions secret and submits dataset changes through `bot/update-recipes`. To run the recipe script locally, copy `.env.example` to `.env`, set `FOODSAFETY_API_KEY`, and run `python scripts/build_recipes.py`.
 
-See the [data guide](docs/data.md) for details on dataset generation and lookup rules.
+## QA
+
+On December 5, 2026, the team checked the deployed weekly menu, dish details, search, and mobile detail view. The team also verified that saved allergen preferences persisted after a reload and affected the dish result.
+
+In local testing, the team opened the detail view from the weekly menu for each of 36 dishes across five dates, once with a saved allergen preference and once without, for 72 checks in total. All 12 existing menu collection tests passed.
 
 ## Project structure
 
 | Path | Purpose |
 | --- | --- |
-| `index.html` | Menu page and allergen preferences |
-| `search.html` | Menu search and details page |
-| `guide.html` | Data guide page |
+| `index.html` | Weekly cafeteria menu |
+| `search.html` | Dish search |
+| `guide.html` | Allergen and data guide |
 | `components.html` | Shared component preview |
-| `css/` | Design tokens, shared styles, and page-specific styles |
-| `js/` | Shared UI, allergen lookup, and page scripts |
-| `data/` | Source spreadsheets and generated datasets |
-| `scripts/` | Python data generation scripts |
-| `docs/` | Component and data documentation |
-| `.github/workflows/` | Scheduled recipe update workflow |
+| `js/pages/` | Menu, search, guide, and settings scripts |
+| `js/detail.js` | Detail view shared by the menu and search pages |
+| `js/lookup.js` | Dish matching and allergen comparison |
+| `css/` | Design tokens, shared styles, and page styles |
+| `data/` | Weekly menus, ingredient records, and lookup rules |
+| `scripts/` | Menu collection and dataset generation |
+| `tests/` | Menu collection tests and sample cafeteria pages |
+| `.github/workflows/` | Scheduled menu and recipe updates |
 
-See the [shared component guide](docs/components.md) for UI conventions.
-
-## Technology and dependencies
-
-The frontend uses HTML, CSS, JavaScript, JSON, and browser local storage. Python generates the datasets, and GitHub Actions handles scheduled recipe updates. GitHub Pages deployment is planned.
-
-| Dependency | Purpose | License |
-| --- | --- | --- |
-| [Day.js](https://day.js.org/) 1.11.13 | Date and week calculations, with Korean locale support | MIT |
-| [Lucide](https://lucide.dev/) | SVG interface icons | ISC |
-| [Noto Sans KR](https://fonts.google.com/noto/specimen/Noto+Sans+KR) | Web font served through Google Fonts | SIL Open Font License 1.1 |
-| [openpyxl](https://openpyxl.readthedocs.io/) | Reading dietitian spreadsheets | MIT |
-| [actions/checkout](https://github.com/actions/checkout) | Checking out the repository in the recipe update workflow | MIT |
-| [actions/setup-python](https://github.com/actions/setup-python) | Setting up Python in the recipe update workflow | MIT |
+The site is hosted on GitHub Pages. It uses Day.js for date handling, Lucide icons, and Noto Sans KR. The data scripts use Python, with `openpyxl` for reading dietitian spreadsheets. See the [shared component guide](docs/components.md) for UI conventions.
 
 ## Team
 
@@ -122,13 +98,7 @@ The frontend uses HTML, CSS, JavaScript, JSON, and browser local storage. Python
 
 ## Contributing
 
-Start from the latest `main` on your assigned branch. Open a pull request targeting `main` and use the PR template to describe your changes, affected files, and verification steps. Coordinate shared-file changes with the responsible teammate and complete the required reviews before merging.
-
-## Next steps
-
-- Connect the weekly menu page to actual cafeteria menus and `js/lookup.js`.
-- Test the integrated site and deploy it to GitHub Pages.
-- Expand dataset coverage to Jinseonmi-gwan after the demo.
+Work on an assigned branch and open a pull request targeting `main`. Use the PR template to describe what changed and how you tested it. Coordinate changes to shared files with the responsible teammate before merging.
 
 ## References
 
