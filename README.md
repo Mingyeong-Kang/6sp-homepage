@@ -66,6 +66,19 @@ On December 5, 2026, the team checked the deployed weekly menu, dish details, se
 
 In local testing, the team opened the detail view from the weekly menu for each of 36 dishes across five dates, once with a saved allergen preference and once without, for 72 checks in total. All 12 existing menu collection tests passed.
 
+## Open-source dependencies
+
+| Dependency | Version | Used in | License |
+| --- | --- | --- | --- |
+| [Day.js](https://day.js.org/) | 1.11.13 | Weekly menu dates (`index.html`, `js/pages/menu.js`) | MIT |
+| [Fuse.js](https://www.fusejs.io/) | 7.1.0 | Typo-tolerant dish search (`search.html`, `js/pages/search.js`) | Apache-2.0 |
+| [Lucide](https://lucide.dev/) | 1.86.0 | Interface icons (`js/icons.js`) | ISC |
+| [Noto Sans KR](https://fonts.google.com/noto/specimen/Noto+Sans+KR) | – | Web font (Google Fonts) | SIL OFL 1.1 |
+| [openpyxl](https://openpyxl.readthedocs.io/) | – | Reading dietitian spreadsheets (`scripts/build_dietitian.py`) | MIT |
+| [actions/checkout](https://github.com/actions/checkout) | v4 | Menu and recipe update workflows | MIT |
+| [actions/setup-python](https://github.com/actions/setup-python) | v5 | Menu and recipe update workflows | MIT |
+| [MFDS Recipe Open API (COOKRCP01)](https://www.foodsafetykorea.go.kr/api/openApiInfo.do?menu_grp=MENU_GRP31&menu_no=661&show_cnt=10&start_idx=1&svc_no=COOKRCP01) | – | Recipe allergen estimates (`scripts/build_recipes.py`) | Public data |
+
 ## Project structure
 
 | Path | Purpose |
@@ -104,5 +117,5 @@ Work on an assigned branch and open a pull request targeting `main`. Use the PR 
 
 - [Ewha Womans University campus dining information](https://www.ewha.ac.kr/ewha/life/restaurant.do)
 - [MFDS food labeling standards](https://www.mfds.go.kr/brd/m_207/view.do?seq=14028)
-- [Public Data Portal recipe API](https://www.data.go.kr/data/15127578/openapi.do)
+- [MFDS Recipe Open API — 조리식품의 레시피 DB (COOKRCP01)](https://www.foodsafetykorea.go.kr/api/openApiInfo.do?menu_grp=MENU_GRP31&menu_no=661&show_cnt=10&start_idx=1&svc_no=COOKRCP01)
 - Allergen tables supplied by the New Engineering Building cafeteria dietitian
