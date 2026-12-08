@@ -3,7 +3,7 @@
   "cafeteria": "신공학관",
   "cafeteriaId": "engineering",
   "source": "https://www.ewha.ac.kr/ewha/life/restaurant.do?mode=view&articleNo=905&article.offset=0&articleLimit=10",
-  "fetchedAt": "2026-12-07T12:06:10+09:00",
+  "fetchedAt": "2026-12-08T16:28:07+09:00",
   "days": [
     {
       "date": "2026-12-07",
@@ -78,7 +78,7 @@
       "menus": [
         "콩나물불고기",
         "쌀밥",
-        "들깨미역국",
+        "얼갈이된장국",
         "브로콜리맛살볶음",
         "아삭이고추된장무침",
         "배추김치",
@@ -90,7 +90,7 @@
           "menus": [
             "콩나물불고기",
             "쌀밥",
-            "들깨미역국",
+            "얼갈이된장국",
             "브로콜리맛살볶음",
             "아삭이고추된장무침",
             "배추김치"
